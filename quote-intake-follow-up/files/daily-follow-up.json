@@ -1,0 +1,241 @@
+{
+  "name": "Elite Home Renovation - Daily Lead Follow-up",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Part B: Daily Lead Follow-up. Runs every morning at 9:00 AM, queries leads marked 'New', filters for records older than 2 days, delivers a warm follow-up email, and updates their Status to 'Followed Up' to avoid repeated contact.",
+        "height": 120,
+        "width": 900,
+        "color": 4
+      },
+      "id": "db47483c-156a-4e8b-b81a-fee6d2468452",
+      "name": "Part B Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "e190d14b-aefd-41c9-8c09-bf181889e4ec",
+      "name": "Every Day at 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "=Status",
+              "lookupValue": "New"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9090e5e5-5367-4582-af4a-310a893b3ae7",
+      "name": "Get New Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ DateTime.fromFormat($json['Submitted At'], 'yyyy-MM-dd HH:mm') }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "before"
+              },
+              "rightValue": "={{ $now.minus({ days: 2 }) }}",
+              "id": "4d5b6a4c-d56c-4a2c-b8b0-9ccdd0e94541"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1b810791-3f2b-4f46-b19a-7d4735ade29e",
+      "name": "Older Than 2 Days",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "=Still planning your {{ $json.Service }}? – Elite Home Renovation",
+        "emailType": "text",
+        "message": "=Hi {{ $json.Name }},\n\nWe're following up on your {{ $json.Service }} quote request.\n\nYour request reference is {{ $json[\"Lead ID\"] }}.\n\nWe'd love to help you move forward with your renovation project. If you're still interested, simply reply to this email with a convenient time for {{ $json[\"Assigned To\"] }} to call you.\n\nWe look forward to hearing from you!\n\nBest regards,\nElite Home Renovation Team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d2271413-1200-4559-8594-3d428d216b9f",
+      "name": "Send Follow-up Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Email"
+          ],
+          "value": {
+            "Email": "={{ $('Older Than 2 Days').item.json.Email }}",
+            "Status": "Followed Up",
+            "Last Follow Up": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}"
+          },
+          "schema": [
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Follow Up",
+              "displayName": "Last Follow Up",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "18e0bed0-5e5e-43c1-acca-34425e6e1b04",
+      "name": "Mark as Followed Up",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        304
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day at 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Get New Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get New Leads": {
+      "main": [
+        [
+          {
+            "node": "Older Than 2 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Older Than 2 Days": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-up Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Follow-up Email": {
+      "main": [
+        [
+          {
+            "node": "Mark as Followed Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Chicago"
+  },
+  "active": false
+}

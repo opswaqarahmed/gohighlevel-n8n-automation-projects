@@ -1,0 +1,1227 @@
+{
+  "name": "Project 17 - Demo Data Generator",
+  "nodes": [
+    {
+      "id": "f8416362-d7da-4677-849c-e805e5f6a8eb",
+      "name": "Run Import",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        368
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ed98c396-de68-4dbd-8719-862c9c3fd0d5",
+      "name": "Run Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        368
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "onlyRowNumber",
+              "type": "number",
+              "value": 0
+            },
+            {
+              "id": "s2",
+              "name": "locationId",
+              "type": "string",
+              "value": "YOUR_GHL_LOCATION_ID"
+            },
+            {
+              "id": "s3",
+              "name": "pipelineName",
+              "type": "string",
+              "value": "Elite Renovations Sales"
+            },
+            {
+              "id": "s4",
+              "name": "projectTypeFieldName",
+              "type": "string",
+              "value": "Project Type"
+            },
+            {
+              "id": "s5",
+              "name": "simulateApiErrorRow",
+              "type": "number",
+              "value": 0
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b937533f-443c-4954-83b1-ee36cd7ce646",
+      "name": "Get GHL Pipelines",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        368
+      ],
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/pipelines",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "={{ $json.locationId }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Select your own credential here"
+    },
+    {
+      "parameters": {
+        "url": "=https://services.leadconnectorhq.com/locations/{{ $(\"Run Settings\").first().json.locationId }}/customFields",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "contact"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        560
+      ],
+      "id": "8c0cdb2b-44e0-4371-830b-ef58990adcb7",
+      "name": "Get GHL Custom Fields",
+      "retryOnFail": true,
+      "maxTries": 3
+    },
+    {
+      "id": "4020f47f-c2d9-407c-ab38-8a57c5e2802c",
+      "name": "Read Seed Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        368
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Seed Data"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "9281cb0a-f65f-4336-8efc-bca2028f4b6e",
+      "name": "Prepare Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        368
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $(\"Run Settings\").first().json;\nconst pipes = $(\"Get GHL Pipelines\").first().json.pipelines || [];\nconst pipe = pipes.find(p => p.name === cfg.pipelineName);\nconst ptField = ($(\"Get GHL Custom Fields\").first().json.customFields || []).find(f => f.name === cfg.projectTypeFieldName);\nif (!ptField) throw new Error(\"Contact custom field '\" + cfg.projectTypeFieldName + \"' not found in GHL; create it before running the import\");\nconst stageMap = {};\nif (pipe) for (const s of pipe.stages) stageMap[s.name] = s.id;\nconst PT_OPTIONS = [\"Kitchen\",\"Bathroom\",\"Flooring\",\"Roofing\",\"Painting\",\"Electrical\",\"Plumbing\",\"Full Home\"];\nconst t = v => (v === null || v === undefined) ? \"\" : String(v).trim();\nconst pad = n => String(n).padStart(3, \"0\");\nconst firstSeen = {};\nconst out = [];\nfor (const i of $(\"Read Seed Data\").all()) {\n  const r = i.json;\n  const rowNumber = r.row_number;\n  const firstName = t(r[\"First Name\"]); const lastName = t(r[\"Last Name\"]);\n  const emailRaw = t(r[\"Email\"]); const email = emailRaw.toLowerCase();\n  const city = t(r[\"City\"]); const projectType = t(r[\"Project Type\"]);\n  const leadSourceRaw = t(r[\"Lead Source\"]); const stageName = t(r[\"Pipeline Stage\"]);\n  const status = t(r[\"Status\"]).toLowerCase(); const lostReason = t(r[\"Lost Reason\"]); const notes = t(r[\"Notes\"]);\n  const rawVal = r[\"Value (USD)\"];\n  const errors = []; const warnings = [];\n  if (!firstName) errors.push(\"First Name blank\");\n  if (!email) errors.push(\"Email blank\"); else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) errors.push(\"Email invalid: \" + emailRaw);\n  if (!pipe) errors.push(\"Pipeline \" + cfg.pipelineName + \" not found in GHL\");\n  else if (!stageMap[stageName]) errors.push(\"Pipeline Stage '\" + stageName + \"' is not a stage of \" + cfg.pipelineName + \" (won/lost are statuses, not stages)\");\n  if (![\"open\",\"won\",\"lost\"].includes(status)) errors.push(\"Status '\" + t(r[\"Status\"]) + \"' is not open/won/lost\");\n  let value = null;\n  if (typeof rawVal === \"number\") value = rawVal;\n  else { const s = t(rawVal).replace(/USD|\\$/i, \"\").replace(/[,\\s]/g, \"\"); if (s === \"\") errors.push(\"Value (USD) blank\"); else if (isNaN(Number(s))) errors.push(\"Value (USD) not numeric: \" + t(rawVal)); else value = Number(s); }\n  if (value === 0) warnings.push(\"Value 0 kept as 0 USD (not missing)\");\n  const leadSource = leadSourceRaw || \"Unknown\";\n  if (!leadSourceRaw) warnings.push(\"Lead Source blank in sheet, sent to GHL as Unknown (sheet unchanged)\");\n  if (status === \"lost\" && !lostReason) warnings.push(\"Status lost but Lost Reason blank\");\n  if (projectType && !PT_OPTIONS.includes(projectType)) warnings.push(\"Project Type not in GHL picklist; stored as tag only\");\n  const fingerprint = [projectType, stageName, status, value, lostReason].join(\"|\");\n  let isDuplicateEmail = false; let firstRowNumber = rowNumber; let sameAssignmentAsFirst = false;\n  if (email) {\n    if (firstSeen[email]) { isDuplicateEmail = true; firstRowNumber = firstSeen[email].rowNumber; sameAssignmentAsFirst = firstSeen[email].fingerprint === fingerprint; }\n    else firstSeen[email] = { rowNumber, fingerprint };\n  }\n  const oppKey = \"P17-R\" + pad(rowNumber);\n  const tags = [\"demo-data\"];\n  if (projectType) tags.push(\"project: \" + projectType.toLowerCase());\n  if (lostReason) tags.push(\"lost reason: \" + lostReason.toLowerCase());\n  const customFields = (projectType && PT_OPTIONS.includes(projectType)) ? [{ id: ptField.id, field_value: projectType }] : [];\n  out.push({ json: { _state: true, rowNumber, oppKey, uniqueKey: oppKey + \"|\" + email, firstName, lastName, email, city, projectType, leadSource, stageName,\n    pipelineStageId: stageMap[stageName] || null, pipelineId: pipe ? pipe.id : null, status, value, lostReason, notes, tags, customFields,\n    isDuplicateEmail, firstRowNumber, firstOppKey: \"P17-R\" + pad(firstRowNumber), sameAssignmentAsFirst,\n    valid: errors.length === 0, errors, warnings,\n    oppName: (firstName + \" \" + lastName).trim() + \" - \" + projectType + \" [\" + oppKey + \"]\" } });\n}\nconst only = Number(cfg.onlyRowNumber) || 0;\nreturn only ? out.filter(x => x.json.rowNumber === only) : out;\n"
+      }
+    },
+    {
+      "id": "a3ee5138-0634-4614-8258-7d7e796a1b0b",
+      "name": "Append Seed Run Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        176
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Seed Run Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Run Time": "={{ $json[\"Run Time\"] }}",
+            "Email": "={{ $json.Email }}",
+            "Action": "={{ $json.Action }}",
+            "Result": "={{ $json.Result }}",
+            "Reason / Error": "={{ $json[\"Reason / Error\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Run Time",
+              "displayName": "Run Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Result",
+              "displayName": "Result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reason / Error",
+              "displayName": "Reason / Error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "c604fb1b-62d4-4649-9790-1e711b4ce6c2",
+      "name": "Is Row Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        368
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "aa5af491-c11c-442d-ab32-99b44c7296b5",
+      "name": "Find Contact By Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        272
+      ],
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/contacts/search/duplicate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "={{ Number($(\"Run Settings\").first().json.simulateApiErrorRow) === $json.rowNumber ? \"SIMULATED-INVALID-LOCATION\" : $(\"Run Settings\").first().json.locationId }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "a1cf9319-80f4-46aa-89f6-e1d3aac7ecfd",
+      "name": "Plan Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        272
+      ],
+      "parameters": {
+        "jsCode": "const errMsg = e => { if (!e) return \"unknown error\"; if (typeof e === \"string\") return e; const d = e.description ? (typeof e.description === \"string\" ? e.description : JSON.stringify(e.description)) : \"\"; return ((e.httpCode ? \"HTTP \" + e.httpCode + \" \" : \"\") + (e.message || \"\") + (d ? \" - \" + d : \"\")).slice(0, 400); };\nconst st = $(\"Is Row Valid?\").first().json;\nconst res = $input.first().json;\nconst s = Object.assign({}, st);\nif (res.error) { s.contactAction = \"fail\"; s.action = \"FAILED_CONTACT\"; s.result = \"FAILED\"; s.reason = \"Contact lookup failed: \" + errMsg(res.error); }\nelse {\n  const c = res.contact;\n  if (c && c.id) { s.contactAction = \"reuse\"; s.contactId = c.id; }\n  else if (st.isDuplicateEmail) { s.contactAction = \"fail\"; s.action = \"FAILED_CONTACT\"; s.result = \"FAILED\"; s.reason = \"Duplicate email (first seen row \" + st.firstRowNumber + \") but the original contact was not found; refusing to create a second contact. Re-run after the first row succeeds.\"; }\n  else { s.contactAction = \"create\"; }\n}\nreturn [{ json: s }];\n"
+      }
+    },
+    {
+      "id": "f760303b-3554-4d8e-b5bc-98103aca34a7",
+      "name": "Contact Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2016,
+        256
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.contactAction }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "create"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.contactAction }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "reuse"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.contactAction }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "fail"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9997c79b-ec1c-4bcd-a473-9d10ddc04b5b",
+      "name": "Create Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        48
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ locationId: $(\"Run Settings\").first().json.locationId, firstName: $json.firstName, lastName: $json.lastName, email: $json.email, city: $json.city, source: $json.leadSource, tags: $json.tags, customFields: $json.customFields }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "6dfd424f-afd6-4b13-84ac-5edbe546210f",
+      "name": "Resolve Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        192
+      ],
+      "parameters": {
+        "jsCode": "const errMsg = e => { if (!e) return \"unknown error\"; if (typeof e === \"string\") return e; const d = e.description ? (typeof e.description === \"string\" ? e.description : JSON.stringify(e.description)) : \"\"; return ((e.httpCode ? \"HTTP \" + e.httpCode + \" \" : \"\") + (e.message || \"\") + (d ? \" - \" + d : \"\")).slice(0, 400); };\nconst st = $(\"Plan Contact\").first().json;\nconst res = $input.first().json;\nconst s = Object.assign({}, st);\nif (res.error) { s.contactOk = false; s.action = \"FAILED_CONTACT\"; s.result = \"FAILED\"; s.reason = (st.contactAction === \"create\" ? \"Contact create failed: \" : \"Existing contact found but adding tags failed: \") + errMsg(res.error); }\nelse if (st.contactAction === \"create\") {\n  const id = res.contact && res.contact.id;\n  if (id) { s.contactOk = true; s.contactId = id; }\n  else { s.contactOk = false; s.action = \"FAILED_CONTACT\"; s.result = \"FAILED\"; s.reason = \"Contact create returned no id: \" + JSON.stringify(res).slice(0, 300); }\n} else { s.contactOk = true; }\nreturn [{ json: s }];\n"
+      }
+    },
+    {
+      "id": "4564422e-2c4a-463e-b53f-6f130c2439a0",
+      "name": "Ensure Tags On Existing Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tags: $json.tags }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "869a21bc-6387-48b1-bc5b-3037ff492b24",
+      "name": "Build Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const errMsg = e => { if (!e) return \"unknown error\"; if (typeof e === \"string\") return e; const d = e.description ? (typeof e.description === \"string\" ? e.description : JSON.stringify(e.description)) : \"\"; return ((e.httpCode ? \"HTTP \" + e.httpCode + \" \" : \"\") + (e.message || \"\") + (d ? \" - \" + d : \"\")).slice(0, 400); };\nconst inp = $input.first().json;\nlet s;\nif (inp._state) { s = Object.assign({}, inp); }\nelse {\n  s = Object.assign({}, $(\"Plan Opportunity\").first().json);\n  if (inp.error) { s.action = \"FAILED_OPPORTUNITY\"; s.result = \"FAILED\"; s.reason = \"Contact OK but opportunity create failed: \" + errMsg(inp.error); }\n  else {\n    const id = inp.opportunity && inp.opportunity.id;\n    if (id) {\n      s.opportunityId = id; s.result = \"CREATED\"; s.saveKey = \"created\";\n      s.action = s.contactAction === \"create\" ? \"CREATED_CONTACT_AND_OPPORTUNITY\" : \"REUSED_CONTACT_CREATED_OPPORTUNITY\";\n      s.reason = (s.contactAction === \"create\" ? \"New contact created\" : \"Existing contact reused (matched by email)\") + (s.isDuplicateEmail ? \"; duplicate email but distinct assignment vs row \" + s.firstRowNumber : \"\") + \"; opportunity \" + s.oppKey + \" created in \" + s.stageName + \", status \" + s.status + \", USD \" + s.value;\n    } else { s.action = \"FAILED_OPPORTUNITY\"; s.result = \"FAILED\"; s.reason = \"Opportunity create returned no id: \" + JSON.stringify(inp).slice(0, 300); }\n  }\n}\nif (!s.valid) { s.action = \"FAILED_VALIDATION\"; s.result = \"FAILED\"; s.reason = \"Row not sent to GHL: \" + (s.errors || []).join(\"; \"); s.saveKey = null; }\nif (!s.action) { s.action = \"FAILED_UNKNOWN\"; s.result = \"FAILED\"; s.reason = \"Row ended without a decision\"; }\nconst parts = [s.reason];\nif (s.warnings && s.warnings.length) parts.push(\"Policy: \" + s.warnings.join(\"; \"));\nparts.push(\"key \" + s.uniqueKey);\nif (s.contactId) parts.push(\"contactId \" + s.contactId);\nif (s.opportunityId) parts.push(\"opportunityId \" + s.opportunityId);\nconst saveKey = (s.saveKey && s.contactId && s.opportunityId) ? { uniqueKey: s.uniqueKey, rowNumber: s.rowNumber, email: s.email, contactId: s.contactId, opportunityId: s.opportunityId, savedBy: s.saveKey } : null;\nreturn [{ json: { \"Run Time\": $now.setZone(\"Asia/Karachi\").toFormat(\"yyyy-LL-dd HH:mm:ss\"), \"Email\": s.email || \"\", \"Action\": s.action, \"Result\": s.result, \"Reason / Error\": parts.filter(Boolean).join(\" | \"), _saveKey: saveKey } }];\n"
+      }
+    },
+    {
+      "id": "0364a5db-1747-4c57-ac05-f418c3c1a968",
+      "name": "Loop Rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        368
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "64c4538f-99ce-454a-9680-11f16e8aa161",
+      "name": "Contact OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.contactOk }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fc98c679-e6f0-4e6d-99da-919440f55c90",
+      "name": "Find Contact Opportunities",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location_id",
+              "value": "={{ $(\"Run Settings\").first().json.locationId }}"
+            },
+            {
+              "name": "pipeline_id",
+              "value": "={{ $(\"Resolve Contact\").first().json.pipelineId }}"
+            },
+            {
+              "name": "contact_id",
+              "value": "={{ $(\"Resolve Contact\").first().json.contactId }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "executeOnce": true,
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "b5fd17e1-906d-4c32-841f-47b885b5f4fd",
+      "name": "Plan Opportunity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const errMsg = e => { if (!e) return \"unknown error\"; if (typeof e === \"string\") return e; const d = e.description ? (typeof e.description === \"string\" ? e.description : JSON.stringify(e.description)) : \"\"; return ((e.httpCode ? \"HTTP \" + e.httpCode + \" \" : \"\") + (e.message || \"\") + (d ? \" - \" + d : \"\")).slice(0, 400); };\nconst st = $(\"Resolve Contact\").first().json;\nconst res = $input.first().json;\nconst s = Object.assign({}, st);\nconst fail = why => { s.createOpp = false; s.action = \"FAILED_OPPORTUNITY\"; s.result = \"FAILED\"; s.reason = why; };\nlet mapRows = [];\ntry { mapRows = $(\"Lookup Seed Key\").all().map(i => i.json); } catch (e) { mapRows = [{ error: e.message }]; }\nconst mapErr = mapRows.find(r => r.error);\n// Rows marked by the 'Remove Demo Data' cleanup describe deleted records and are ignored.\nconst mapping = mapRows.find(r => r.uniqueKey === st.uniqueKey && !String(r.savedBy || \"\").startsWith(\"removed\"));\nif (mapErr) fail(\"Contact OK but key map lookup failed: \" + errMsg(mapErr.error));\nelse if (res.error) fail(\"Contact OK but opportunity lookup failed: \" + errMsg(res.error));\nelse {\n  const opps = res.opportunities || [];\n  if (mapping) {\n    const mapped = opps.find(o => o.id === mapping.opportunityId);\n    if (mapped) { s.createOpp = false; s.opportunityId = mapped.id; s.action = \"SKIPPED_ALREADY_IMPORTED\"; s.result = \"SKIPPED\"; s.reason = \"Key found in P17 Seed Key Map and opportunity still exists in GHL; nothing created\"; }\n    else fail(\"Key map says opportunity \" + mapping.opportunityId + \" was created for this row, but it is no longer in this pipeline for this contact (deleted or moved?). Not recreating automatically; review first\");\n  } else {\n    const own = opps.find(o => (o.name || \"\").includes(\"[\" + st.oppKey + \"]\"));\n    if (own) { s.createOpp = false; s.opportunityId = own.id; s.action = \"SKIPPED_ALREADY_IMPORTED\"; s.result = \"SKIPPED\"; s.saveKey = \"backfill\"; s.reason = \"Opportunity \" + st.oppKey + \" already exists in GHL (found by name tag; created before the key map existed); nothing created\"; }\n    else if (st.isDuplicateEmail && st.sameAssignmentAsFirst) {\n      const firstOpp = opps.find(o => (o.name || \"\").includes(\"[\" + st.firstOppKey + \"]\"));\n      s.createOpp = false; s.opportunityId = firstOpp ? firstOpp.id : \"\"; s.action = \"SKIPPED_DUPLICATE_EMAIL\"; s.result = \"SKIPPED\";\n      s.reason = \"Duplicate email of row \" + st.firstRowNumber + \": existing contact reused (no new contact); same project/stage/status/value as \" + st.firstOppKey + \", so not a distinct assignment and no second opportunity\" + (firstOpp ? \"\" : \" (first-row opportunity not visible yet)\");\n    }\n    else { s.createOpp = true; }\n  }\n}\nreturn [{ json: s }];\n"
+      }
+    },
+    {
+      "id": "fc17611b-97e6-4737-84a6-ea397cf2b2c7",
+      "name": "Create Opportunity?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.createOpp }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2a220729-c7ad-4fc2-9420-ade921c4f0cd",
+      "name": "Create Opportunity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/opportunities/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ locationId: $(\"Run Settings\").first().json.locationId, pipelineId: $json.pipelineId, pipelineStageId: $json.pipelineStageId, name: $json.oppName, status: $json.status, contactId: $json.contactId, monetaryValue: $json.value, source: $json.leadSource }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Select your own credential here"
+    },
+    {
+      "id": "72b23642-fa1d-452c-b3b2-4c3d9084cb83",
+      "name": "Sticky Note ead3c724",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        400
+      ],
+      "parameters": {
+        "content": "## P17 Seed Import — action vocabulary (Seed Run Log)\n**CREATED** results: `CREATED_CONTACT_AND_OPPORTUNITY` (new contact + new opp) · `REUSED_CONTACT_CREATED_OPPORTUNITY` (contact matched by email, new opp)\n**SKIPPED** results: `SKIPPED_ALREADY_IMPORTED` (opp with this row key already exists — safe re-run) · `SKIPPED_DUPLICATE_EMAIL` (same email + same assignment as an earlier row: contact reused, no 2nd opp)\n**FAILED** results: `FAILED_VALIDATION` (row not sent) · `FAILED_CONTACT` · `FAILED_OPPORTUNITY` · `FAILED_UNKNOWN`\n\nOpportunity key = sheet row + normalized email, stored as `[P17-Rnnn]` in the opportunity name and looked up per contact.\nPolicies: blank Lead Source -> Unknown (sheet unchanged) · Value 0 stays 0 USD · every contact tagged `demo-data`.\nRun Settings > onlyRowNumber: set a row number for a controlled test, 0 for all rows.",
+        "color": 4
+      }
+    },
+    {
+      "id": "78ca84bf-d2e4-414d-a8fa-8f53b4634f3f",
+      "name": "Lookup Seed Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2350,
+        750
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "P17 Seed Key Map"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "uniqueKey",
+              "keyValue": "={{ $json.uniqueKey }}"
+            }
+          ]
+        },
+        "limit": 20
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0d108448-21f1-43b7-9c1c-bd40ec5727cd",
+      "name": "Save Key Map?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3500,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "k1",
+              "leftValue": "={{ !!$json._saveKey }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1e4089a8-718c-4021-9eb2-5b02551daa83",
+      "name": "Save Seed Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3720,
+        400
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "P17 Seed Key Map"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "uniqueKey",
+              "id": "uniqueKey",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "rowNumber",
+              "id": "rowNumber",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "email",
+              "id": "email",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "contactId",
+              "id": "contactId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "opportunityId",
+              "id": "opportunityId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "savedBy",
+              "id": "savedBy",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "contactId": "={{ $json._saveKey.contactId }}",
+            "email": "={{ $json._saveKey.email }}",
+            "opportunityId": "={{ $json._saveKey.opportunityId }}",
+            "rowNumber": "={{ $json._saveKey.rowNumber }}",
+            "savedBy": "={{ $json._saveKey.savedBy }}",
+            "uniqueKey": "={{ $json._saveKey.uniqueKey }}"
+          }
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "39e2eee3-9a7e-4841-a1fb-a39ff65ab04f",
+      "name": "Finalize Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3940,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const errMsg = e => { if (!e) return \"unknown error\"; if (typeof e === \"string\") return e; return ((e.httpCode ? \"HTTP \" + e.httpCode + \" \" : \"\") + (e.message || JSON.stringify(e))).slice(0, 300); };\nconst log = Object.assign({}, $(\"Build Log Row\").first().json);\nconst inp = $input.first().json;\nif (log._saveKey) {\n  if (inp.error) log[\"Reason / Error\"] += \" | WARNING: key map row NOT saved (\" + errMsg(inp.error) + \"); name-tag check still prevents duplicates\";\n  else log[\"Reason / Error\"] += \" | key map saved (\" + log._saveKey.savedBy + \")\";\n}\ndelete log._saveKey;\nreturn [{ json: log }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Run Import": {
+      "main": [
+        [
+          {
+            "node": "Run Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Settings": {
+      "main": [
+        [
+          {
+            "node": "Get GHL Pipelines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get GHL Pipelines": {
+      "main": [
+        [
+          {
+            "node": "Get GHL Custom Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Seed Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rows": {
+      "main": [
+        [
+          {
+            "node": "Loop Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Row Valid?": {
+      "main": [
+        [
+          {
+            "node": "Find Contact By Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Contact By Email": {
+      "main": [
+        [
+          {
+            "node": "Plan Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Contact": {
+      "main": [
+        [
+          {
+            "node": "Contact Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contact Action": {
+      "main": [
+        [
+          {
+            "node": "Create Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ensure Tags On Existing Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Contact": {
+      "main": [
+        [
+          {
+            "node": "Resolve Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Contact": {
+      "main": [
+        [
+          {
+            "node": "Contact OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Tags On Existing Contact": {
+      "main": [
+        [
+          {
+            "node": "Resolve Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Seed Run Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Row Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contact OK?": {
+      "main": [
+        [
+          {
+            "node": "Lookup Seed Key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Contact Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Plan Opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Opportunity": {
+      "main": [
+        [
+          {
+            "node": "Create Opportunity?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Opportunity?": {
+      "main": [
+        [
+          {
+            "node": "Create Opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Opportunity": {
+      "main": [
+        [
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Seed Key": {
+      "main": [
+        [
+          {
+            "node": "Find Contact Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Log Row": {
+      "main": [
+        [
+          {
+            "node": "Save Key Map?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Key Map?": {
+      "main": [
+        [
+          {
+            "node": "Save Seed Key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Seed Key": {
+      "main": [
+        [
+          {
+            "node": "Finalize Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Log Row": {
+      "main": [
+        [
+          {
+            "node": "Loop Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get GHL Custom Fields": {
+      "main": [
+        [
+          {
+            "node": "Read Seed Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

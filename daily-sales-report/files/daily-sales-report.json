@@ -1,0 +1,314 @@
+{
+  "name": "Elite - Daily Sales Report",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/pipelines",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "YOUR_GHL_LOCATION_ID"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d0f84dac-db44-42ed-928b-dacdfe9bc1b8",
+      "name": "HTTP Request - Get Pipelines",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location_id",
+              "value": "YOUR_GHL_LOCATION_ID"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "pipeline_id",
+              "value": "YOUR_PIPELINE_ID"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "476865ba-a1dd-484e-b918-7b5c48139897",
+      "name": "HTTP Request - Get Opportunities",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "const pipelines =\n  $('HTTP Request - Get Pipelines').first().json.pipelines || [];\n\nconst opportunities =\n  $('HTTP Request - Get Opportunities').first().json.opportunities || [];\n\nconst SALES_PIPELINE_ID = 'YOUR_PIPELINE_ID';\n\n// Map stage IDs to stage names\nconst stageNames = {};\n\nfor (const pipeline of pipelines) {\n  if (pipeline.id !== SALES_PIPELINE_ID) continue;\n\n  for (const stage of pipeline.stages || []) {\n    stageNames[stage.id] = stage.name;\n  }\n}\n\nconst counts = {\n  'New Enquiry': 0,\n  'Contacted': 0,\n  'Proposal Sent': 0,\n  'Won': 0,\n  'Lost': 0\n};\n\nlet openValue = 0;\nlet newDeals = 0;\n\nconst dayAgo = Date.now() - 24 * 60 * 60 * 1000;\n\nfor (const opportunity of opportunities) {\n  // Only include the Sales Pipeline\n  if (opportunity.pipelineId !== SALES_PIPELINE_ID) continue;\n\n  const status = String(opportunity.status || '').toLowerCase();\n  const stage = stageNames[opportunity.pipelineStageId];\n\n  // Count Won and Lost by status\n  if (status === 'won') {\n    counts['Won']++;\n  } else if (status === 'lost') {\n    counts['Lost']++;\n  }\n\n  // Count active stages only for open deals\n  if (status === 'open') {\n    if (stage === 'New Enquiry') counts['New Enquiry']++;\n    if (stage === 'Contacted') counts['Contacted']++;\n    if (stage === 'Proposal Sent') counts['Proposal Sent']++;\n\n    openValue += Number(opportunity.monetaryValue || 0);\n  }\n\n  // Count deals created in the last 24 hours\n  const createdAt = new Date(opportunity.createdAt).getTime();\n\n  if (Number.isFinite(createdAt) && createdAt >= dayAgo) {\n    newDeals++;\n  }\n}\n\nreturn [{\n  json: {\n    'Date': $now.toFormat('yyyy-MM-dd'),\n    'New Enquiry': counts['New Enquiry'],\n    'Contacted': counts['Contacted'],\n    'Proposal Sent': counts['Proposal Sent'],\n    'Won': counts['Won'],\n    'Lost': counts['Lost'],\n    'Open Pipeline Value ($)': openValue,\n    'New Deals (24h)': newDeals\n  }\n}];"
+      },
+      "id": "03d4a470-0f8d-41c8-86e8-212a4843c460",
+      "name": "Code - Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily Report"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "New Enquiry",
+              "displayName": "New Enquiry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contacted",
+              "displayName": "Contacted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Proposal Sent",
+              "displayName": "Proposal Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Won",
+              "displayName": "Won",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Lost",
+              "displayName": "Lost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Open Pipeline Value (PKR)",
+              "displayName": "Open Pipeline Value (PKR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "New Deals (24h)",
+              "displayName": "New Deals (24h)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "error"
+        }
+      },
+      "id": "c73fb905-223a-4d78-b3bd-c0bf7d5c6cf5",
+      "name": "Google Sheets - Append row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "owner@example.com",
+        "subject": "=Elite Daily Report — {{ $('Code - Build Report').item.json.Date }}",
+        "message": "=<h2>Good morning! Here's today's pipeline</h2>\n<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\">\n<tr><td>New Enquiry</td><td>{{ $('Code - Build Report').item.json['New Enquiry'] }}</td></tr>\n<tr><td>Contacted</td><td>{{ $('Code - Build Report').item.json['Contacted'] }}</td></tr>\n<tr><td>Proposal Sent</td><td>{{ $('Code - Build Report').item.json['Proposal Sent'] }}</td></tr>\n<tr><td>Won</td><td>{{ $('Code - Build Report').item.json['Won'] }}</td></tr>\n<tr><td>Lost</td><td>{{ $('Code - Build Report').item.json['Lost'] }}</td></tr>\n<tr><td>Open pipeline value</td><td>${{ $('Code - Build Report').item.json['Open Pipeline Value ($)'].toLocaleString() }}</td></tr>\n<tr><td>New deals (last 24h)</td><td>{{ $('Code - Build Report').item.json['New Deals (24h)'] }}</td></tr>\n</table>\n<p>Full history: <a href=\"https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit\">Elite Daily Report (Google Sheet)</a></p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "faf33aae-b259-426b-9293-71fec40b2224",
+      "name": "Gmail - Send Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "70a5c05a-75a1-4598-bf1c-d5143707e894",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "HTTP Request - Get Pipelines": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Get Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Get Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Code - Build Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Build Report": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Send Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Get Pipelines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
+  },
+  "active": false
+}

@@ -1,0 +1,82 @@
+## 1. About Elite Home Renovations
+Q: Who are you, and how long have you been in business?
+A: We are Elite Home Renovations, a home renovation company. We help homeowners plan and complete renovation projects, from a single room to a full home. The number of years in business is not listed here, so the owner confirms it by email.
+We focus on clear communication, a written estimate before any work starts, and updates at every stage of the project.
+
+## 2. Services
+We offer these services:
+- Kitchen renovations
+- Bathroom renovations
+- Basement renovations and finishing
+- Flooring installation and replacement
+- Roofing repair and replacement
+- Interior and exterior painting
+- Full-home renovations
+Q: Do you renovate a full home?
+A: Yes, we do full-home renovations as well as single rooms.
+If a homeowner asks for a service that is not on this list, we do not promise it. We pass the request to the owner, who replies by email.
+
+## 3. How It Works
+Step 1: Free site visit. We visit the home, look at the space, take measurements and listen to what the homeowner wants.
+Step 2: Written estimate. After the site visit we send a written estimate by email with the scope, materials and price.
+Step 3: Deposit. When the homeowner accepts the estimate, a deposit confirms the booking and reserves the start date.
+Step 4: Work starts. We email a project update at each stage of the job.
+Step 5: Final walkthrough and handover. We check the finished work with the homeowner before the final payment.
+What to prepare for the free site visit: rough measurements of the space,a few photos of the space, inspiration images of the style you like, and your rough budget and preferred timing.
+
+## 4. Budget Ranges
+We group projects into three budget levels so homeowners can plan:
+- Refresh (cosmetic updates, paint, fixtures, small fixes): under USD 10,000
+- Standard renovation (one room fully renovated, new finishes and fittings): USD 10,000 to USD 50,000
+- Major renovation (several rooms, layout changes, or full-home work): USD 50,000 and above
+These are typical ranges only. The final price is given in the written estimate after the free site visit.
+
+## 5. Typical Price Ranges
+Typical range, final price after the free site visit:
+- Kitchen renovation: USD 15,000 to USD 60,000
+- Bathroom renovation: USD 8,000 to USD 30,000
+- Basement finishing: USD 20,000 to USD 75,000
+- Flooring: USD 4 to USD 15 per square foot installed
+- Roof replacement: USD 8,000 to USD 25,000 (roof repair from USD 500)
+- Interior painting: USD 2 to USD 6 per square foot; exterior painting USD 3,000 to USD 10,000
+- Full-home renovation: USD 100,000 and above
+Prices depend on size, materials, the condition of the space and permits. We never confirm a final price over chat or phone, or before the free site visit.
+
+## 6. Warranty
+Elite Home Renovations gives a 2-year workmanship warranty on all completed projects. Roofing work carries a 5-year workmanship warranty. Materials and appliances are covered by the manufacturer's own warranty. The warranty does not cover damage from misuse, accidents, or changes made by other contractors. Warranty claims are made by email and we arrange an inspection visit.
+
+## 7. Permits
+Yes, we handle permits. When a project needs a building permit (for example structural changes, plumbing or electrical work, roofing, or basement finishing), our team prepares and submits the permit application and books the required inspections. The permit fee is shown as a separate line in the written estimate. Small cosmetic jobs such as painting or simple flooring usually do not need a permit. We do not start permit-required work until the permit is approved. Permit approval times depend on the local authority, so we never promise a permit date.
+
+## 8. Project Timelines
+Typical timelines once work starts (they do not include permit approval time):
+- Bathroom renovation: 2 to 4 weeks
+- Kitchen renovation: 4 to 8 weeks
+- Basement finishing: 6 to 10 weeks
+- Flooring: 2 to 5 days
+- Roofing: 2 to 5 days
+- Painting: 3 to 7 days
+- Full-home renovation: 3 to 6 months
+The exact timeline is written in the estimate after the free site visit and can change with permits, material delivery or weather.
+
+## 9. Payment Options
+- A deposit of 30 percent of the estimate confirms the booking.
+- The deposit is paid when the homeowner accepts the written estimate.
+- Progress payments are due at agreed project stages, listed in the estimate.
+- The final payment is due after the final walkthrough.
+- We accept bank transfer, credit or debit card, and cheque.
+- Payment details are only sent on the written estimate and invoice. We never ask for card or bank details over chat.
+
+## 10. Service Areas
+We serve homeowners within about 50 miles (80 km) of our main office. For homes further away, we check availability case by case before booking a site visit. If a homeowner is unsure whether they are in our area, they should email us their city or ZIP/postal code.
+
+## 11. Contact
+We are contacted by email only. Homeowners can email us to book the free site visit, ask about an estimate, or follow up on a project. We reply to emails within 1 business day. We do not take bookings by phone or social media messages.
+
+## 12. Handoff to the Owner
+The AI assistant must hand off to the owner by email when:
+- The homeowner wants a final price, a discount, or a firm start date.
+- The question is about a warranty claim, a complaint, or damage.
+- The homeowner sends photos of damage or an emergency (for example a roof leak).
+- The question is not answered in this knowledge base.
+The assistant never invents prices, dates, permits or promises. It says the owner will reply by email and collects the homeowner's name, email and project type.

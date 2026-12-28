@@ -1,0 +1,221 @@
+{
+  "name": "Elite Home Renovations - AI Knowledge Base Loader v1.1",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "082978c3-8d69-4305-af83-3cbe97eb8d48",
+      "name": "Run to load knowledge base",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "documents",
+        "filterType": "string",
+        "filterString": "id=gt.0"
+      },
+      "id": "208ed010-74c1-4809-8394-c68e639c621b",
+      "name": "Clear old knowledge",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        464,
+        304
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "kb-text-1",
+              "name": "text",
+              "value": "## 1. About Elite Home Renovations\nQ: Who are you, and how long have you been in business?\nA: We are Elite Home Renovations, a home renovation company. We help homeowners plan and complete renovation projects, from a single room to a full home. The number of years in business is not listed here, so the owner confirms it by email.\nWe focus on clear communication, a written estimate before any work starts, and updates at every stage of the project.\n\n## 2. Services\nWe offer these services:\n- Kitchen renovations\n- Bathroom renovations\n- Basement renovations and finishing\n- Flooring installation and replacement\n- Roofing repair and replacement\n- Interior and exterior painting\n- Full-home renovations\nQ: Do you renovate a full home?\nA: Yes, we do full-home renovations as well as single rooms.\nIf a homeowner asks for a service that is not on this list, we do not promise it. We pass the request to the owner, who replies by email.\n\n## 3. How It Works\nStep 1: Free site visit. We visit the home, look at the space, take measurements and listen to what the homeowner wants.\nStep 2: Written estimate. After the site visit we send a written estimate by email with the scope, materials and price.\nStep 3: Deposit. When the homeowner accepts the estimate, a deposit confirms the booking and reserves the start date.\nStep 4: Work starts. We email a project update at each stage of the job.\nStep 5: Final walkthrough and handover. We check the finished work with the homeowner before the final payment.\nWhat to prepare for the free site visit: rough measurements of the space,a few photos of the space, inspiration images of the style you like, and your rough budget and preferred timing.\n\n## 4. Budget Ranges\nWe group projects into three budget levels so homeowners can plan:\n- Refresh (cosmetic updates, paint, fixtures, small fixes): under USD 10,000\n- Standard renovation (one room fully renovated, new finishes and fittings): USD 10,000 to USD 50,000\n- Major renovation (several rooms, layout changes, or full-home work): USD 50,000 and above\nThese are typical ranges only. The final price is given in the written estimate after the free site visit.\n\n## 5. Typical Price Ranges\nTypical range, final price after the free site visit:\n- Kitchen renovation: USD 15,000 to USD 60,000\n- Bathroom renovation: USD 8,000 to USD 30,000\n- Basement finishing: USD 20,000 to USD 75,000\n- Flooring: USD 4 to USD 15 per square foot installed\n- Roof replacement: USD 8,000 to USD 25,000 (roof repair from USD 500)\n- Interior painting: USD 2 to USD 6 per square foot; exterior painting USD 3,000 to USD 10,000\n- Full-home renovation: USD 100,000 and above\nPrices depend on size, materials, the condition of the space and permits. We never confirm a final price over chat or phone, or before the free site visit.\n\n## 6. Warranty\nElite Home Renovations gives a 2-year workmanship warranty on all completed projects. Roofing work carries a 5-year workmanship warranty. Materials and appliances are covered by the manufacturer's own warranty. The warranty does not cover damage from misuse, accidents, or changes made by other contractors. Warranty claims are made by email and we arrange an inspection visit.\n\n## 7. Permits\nYes, we handle permits. When a project needs a building permit (for example structural changes, plumbing or electrical work, roofing, or basement finishing), our team prepares and submits the permit application and books the required inspections. The permit fee is shown as a separate line in the written estimate. Small cosmetic jobs such as painting or simple flooring usually do not need a permit. We do not start permit-required work until the permit is approved. Permit approval times depend on the local authority, so we never promise a permit date.\n\n## 8. Project Timelines\nTypical timelines once work starts (they do not include permit approval time):\n- Bathroom renovation: 2 to 4 weeks\n- Kitchen renovation: 4 to 8 weeks\n- Basement finishing: 6 to 10 weeks\n- Flooring: 2 to 5 days\n- Roofing: 2 to 5 days\n- Painting: 3 to 7 days\n- Full-home renovation: 3 to 6 months\nThe exact timeline is written in the estimate after the free site visit and can change with permits, material delivery or weather.\n\n## 9. Payment Options\n- A deposit of 30 percent of the estimate confirms the booking.\n- The deposit is paid when the homeowner accepts the written estimate.\n- Progress payments are due at agreed project stages, listed in the estimate.\n- The final payment is due after the final walkthrough.\n- We accept bank transfer, credit or debit card, and cheque.\n- Payment details are only sent on the written estimate and invoice. We never ask for card or bank details over chat.\n\n## 10. Service Areas\nWe serve homeowners within about 50 miles (80 km) of our main office. For homes further away, we check availability case by case before booking a site visit. If a homeowner is unsure whether they are in our area, they should email us their city or ZIP/postal code.\n\n## 11. Contact\nWe are contacted by email only. Homeowners can email us to book the free site visit, ask about an estimate, or follow up on a project. We reply to emails within 1 business day. We do not take bookings by phone or social media messages.\n\n## 12. Handoff to the Owner\nThe AI assistant must hand off to the owner by email when:\n- The homeowner wants a final price, a discount, or a firm start date.\n- The question is about a warranty claim, a complaint, or damage.\n- The homeowner sends photos of damage or an emergency (for example a roof leak).\n- The question is not answered in this knowledge base.\nThe assistant never invents prices, dates, permits or promises. It says the owner will reply by email and collects the homeowner's name, email and project type.\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a20c8903-1f95-4e02-ad17-b052a77e4237",
+      "name": "Elite Knowledge Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        688,
+        304
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "7dabbd7c-502c-4514-8a74-e312f2bcd869",
+      "name": "Save to Supabase",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        304
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "da6b264a-30ef-4989-ba5b-7cbd1d1c344d",
+      "name": "Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        832,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "elite-knowledge-base"
+              },
+              {
+                "name": "company",
+                "value": "Elite Home Renovations"
+              }
+            ]
+          }
+        }
+      },
+      "id": "2c55695c-33c5-4a07-a088-63953f320a57",
+      "name": "Knowledge Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1072,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 900,
+        "chunkOverlap": 120,
+        "options": {}
+      },
+      "id": "80538242-a872-4b70-926b-6b9a4c94ba00",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1088,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Elite KB loader\nClick **Run to load knowledge base** whenever the facts change.\nOrder: clear old rows -> set text -> split (900 / 120) -> Gemini embed (3072) -> save to Supabase `documents`.\nEdit facts only in **Elite Knowledge Text**.",
+        "height": 224,
+        "width": 384,
+        "color": 4
+      },
+      "id": "9e347b2e-45fe-4803-8f85-32b80d42afb2",
+      "name": "Sticky Note 5accb190",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        528
+      ]
+    }
+  ],
+  "connections": {
+    "Run to load knowledge base": {
+      "main": [
+        [
+          {
+            "node": "Clear old knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear old knowledge": {
+      "main": [
+        [
+          {
+            "node": "Elite Knowledge Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elite Knowledge Text": {
+      "main": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Knowledge Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

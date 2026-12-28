@@ -1,0 +1,303 @@
+{
+  "name": "Elite - Lead Scoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4af334fc-aac5-4aeb-ab7a-9b7c443d3b86",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/contacts/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "YOUR_LOCATION_ID"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "67f0a01e-edb2-4e4a-8dbe-58aab123671e",
+      "name": "Get Contacts",
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "contacts",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "ed199fba-a99c-4765-ac2e-346503611205",
+      "name": "Split Contacts"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "75b0a19d-c750-4e97-984e-e228736465f2",
+              "leftValue": "={{ $json.tags }}",
+              "rightValue": "needs-scoring",
+              "operator": {
+                "type": "array",
+                "operation": "contains",
+                "rightType": "any"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9e8514cf-935d-45c1-b2dc-809e08b458aa",
+      "name": "Needs Scoring"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Paste your GHL custom field IDs for the first three. City uses GHL's built-in field.\nconst F = {\n  projectType: 'YOUR_PROJECT_TYPE_FIELD_ID',\n  budget: 'YOUR_BUDGET_FIELD_ID',\n  timeline: 'YOUR_TIMELINE_FIELD_ID',\n};\n\n// Stop here if an ID is missing, so no lead gets a wrong score\nif (Object.values(F).some(id => id.startsWith('PASTE_'))) {\n  throw new Error('Paste the GHL custom field IDs into Score Lead first.');\n}\n\nconst c = $json;\n\nconst get = (id) =>\n  (c.customFields || []).find(f => f.id === id)?.value || '';\n\nlet score = 0;\n\n// Budget scoring\nconst budget = get(F.budget);\n\nif (['Over $50k', '$25k - $50k'].includes(budget)) {\n  score += 40;\n} else if (budget === '$10k - $25k') {\n  score += 20;\n}\n\n// Project type scoring\nconst project = get(F.projectType);\n\nif (['Kitchen', 'Bathroom', 'Full Home'].includes(project)) {\n  score += 20;\n} else if (project) {\n  score += 10;\n}\n\n// Timeline scoring\nconst timeline = get(F.timeline);\n\nif (timeline === 'As soon as possible') {\n  score += 30;\n} else if (timeline === '1 - 3 months') {\n  score += 15;\n}\n\n// City scoring (service area)\nconst city = (c.city || '').trim().toLowerCase();\n\nif (['islamabad', 'rawalpindi'].includes(city)) {\n  score += 10;\n}\n\n// Determine lead tier\nconst tier = score >= 70\n  ? 'hot-lead'\n  : score >= 40\n    ? 'warm-lead'\n    : 'nurture-lead';\n\nreturn {\n  json: {\n    contactId: c.id,\n    name: c.firstName,\n    score,\n    tier\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "3502cd72-c990-49bc-9572-d1d2dbc176bc",
+      "name": "Score Lead"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contactId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customFields\": [\n    {\n      \"id\": \"YOUR_LEAD_SCORE_FIELD_ID\",\n      \"field_value\": {{ $json.score }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "c607a8e2-6db7-4b80-a92b-91f085aa615a",
+      "name": "Save Score",
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Score Lead').item.json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"tags\": [\n    \"{{ $('Score Lead').item.json.tier }}\"\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "48664ee9-4f6b-4bae-b4d9-b971f8713cf2",
+      "name": "Add Tier Tag",
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Score Lead').item.json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"tags\": [\n    \"needs-scoring\"\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "53a28b96-96b4-4768-befd-49cdb6b0e40a",
+      "name": "Remove Needs Scoring",
+      "retryOnFail": true,
+      "maxTries": 2
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contacts": {
+      "main": [
+        [
+          {
+            "node": "Split Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Contacts": {
+      "main": [
+        [
+          {
+            "node": "Needs Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Scoring": {
+      "main": [
+        [
+          {
+            "node": "Score Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Lead": {
+      "main": [
+        [
+          {
+            "node": "Save Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Score": {
+      "main": [
+        [
+          {
+            "node": "Add Tier Tag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Tier Tag": {
+      "main": [
+        [
+          {
+            "node": "Remove Needs Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

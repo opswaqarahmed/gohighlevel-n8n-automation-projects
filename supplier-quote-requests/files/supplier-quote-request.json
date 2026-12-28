@@ -1,0 +1,2199 @@
+{
+  "name": "Elite - Supplier Quote Request Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        544
+      ],
+      "id": "611ffcbf-6ca7-4aa7-aa84-0460fd25afd8",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location_id",
+              "value": "YOUR_GHL_LOCATION_ID"
+            },
+            {
+              "name": "pipeline_id",
+              "value": "YOUR_PIPELINE_ID"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        544
+      ],
+      "id": "f9d8dd32-ee18-4029-ae0b-8d03b9ffb5c3",
+      "name": "Get Pipeline Opportunities"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "opportunities",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        448,
+        544
+      ],
+      "id": "8445df50-2712-48fe-a86e-1f3f93554b01",
+      "name": "Split Opportunities"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f3618649-6c0d-410e-8017-2924569daa47",
+              "leftValue": "={{$json.pipelineStageId}}",
+              "rightValue": "YOUR_SITE_VISIT_DONE_STAGE_ID",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "d328497d-e35a-4398-a660-fb3dff83ec20",
+              "leftValue": "={{$json.status}}",
+              "rightValue": "open",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        544
+      ],
+      "id": "2ef442be-df7c-4b8a-b7a6-a9405739341f",
+      "name": "Filter - Open Site Visit Done",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 261402940,
+          "mode": "list",
+          "cachedResultName": "Suppliers"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        672
+      ],
+      "id": "5855098e-03f1-4e8f-8de1-9e73d4597831",
+      "name": "Get Supplier Records",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "=https://services.leadconnectorhq.com/contacts/{{$json.contactId}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        544
+      ],
+      "id": "0705b153-2066-43b6-84e3-8d400f33d00f",
+      "name": "Get Contact Details"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The opportunity comes from the filter, because the HTTP Request\n// node replaces its input with the contact response.\nconst opportunity = $('Filter - Open Site Visit Done').item.json;\nconst contact = $json.contact ?? {};\n\n// Read custom-field ID/value pairs.\nconst fields = contact.customFields ?? [];\n\nconst clean = (value) => String(value ?? \"\").trim();\nconst getField = (id) => clean(fields.find(f => f.id === id)?.value);\n\nconst projectType = getField(\"YOUR_PROJECT_TYPE_FIELD_ID\");\nconst projectDetails = getField(\"YOUR_PROJECT_DETAILS_FIELD_ID\");\nconst projectMeasurements = getField(\"YOUR_PROJECT_MEASUREMENTS_FIELD_ID\");\nconst city = clean(contact.city);\n\n// Identify missing required information.\nconst missingFields = [];\n\nif (!projectType) missingFields.push(\"Project Type\");\nif (!city) missingFields.push(\"City\");\nif (!projectMeasurements) missingFields.push(\"Project Measurements\");\nif (!projectDetails) missingFields.push(\"Project Details\");\n\nreturn {\n  json: {\n    opportunityId: opportunity.id,\n    contactId: opportunity.contactId ?? contact.id,\n    projectType,\n    city,\n    projectMeasurements,\n    projectDetails,\n    missingFields,\n    hasMissingFields: missingFields.length > 0\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        544
+      ],
+      "id": "708d6784-901e-4aed-8ad4-b6082c9d6659",
+      "name": "Normalize Project Details"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8ae44ada-3d37-453e-8b2f-4f12f2d28c70",
+              "leftValue": "={{$json.hasMissingFields}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        544
+      ],
+      "id": "29ae77e0-4c37-48d9-8119-332bc9cccd76",
+      "name": "Check Required Project Fields"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        64
+      ],
+      "id": "4e6739cc-5770-482b-b8bc-06c6f5b5b60d",
+      "name": "Read Request Log",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const deals = $('Check Required Project Fields').all(0);\nconst logRows = $input.all().map(item => item.json);\n\n// Ignore empty rows and identify opportunities already logged.\nconst loggedOpportunityIds = new Set(\n  logRows\n    .filter(row =>\n      row['Opportunity ID'] &&\n      row['Action Type'] === 'Missing Information'\n    )\n    .map(row => String(row['Opportunity ID']))\n);\n\nconst newDeals = deals.filter(item => {\n  const opportunityId = String(item.json.opportunityId);\n  return !loggedOpportunityIds.has(opportunityId);\n});\n\nreturn newDeals.map(item => ({\n  json: item.json\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        64
+      ],
+      "id": "d509fc0a-5978-4b3b-939c-4aef659b214b",
+      "name": "Filter New Missing Information Deals"
+    },
+    {
+      "parameters": {
+        "jsCode": "const deals = $('Check Required Project Fields').all(1);\nconst suppliers = $input.all().map(item => item.json);\n\nconst normalize = value =>\n  String(value ?? '').trim().toLowerCase();\n\nconst activeSuppliers = suppliers.filter(supplier =>\n  normalize(supplier.Active) === 'yes'\n);\n\n// Full Home deals go to these four trades,\n// plus any supplier listed under the Full Home category.\nconst tradeCategories = new Set(['kitchen', 'bathroom', 'flooring', 'painting']);\n\nconst output = [];\n\nfor (const dealItem of deals) {\n  const deal = dealItem.json;\n\n  const projectType = normalize(deal.projectType);\n  const city = normalize(deal.city);\n\n  if (!projectType || !city || deal.hasMissingFields) {\n    continue;\n  }\n\n  let eligibleSuppliers;\n\n  if (projectType === 'full home') {\n    eligibleSuppliers = activeSuppliers.filter(supplier => {\n      const category = normalize(supplier.Category);\n\n      return (\n        category === 'full home' ||\n        tradeCategories.has(category)\n      ) && normalize(supplier.City) === city;\n    });\n  } else {\n    eligibleSuppliers = activeSuppliers.filter(supplier =>\n      normalize(supplier.Category) === projectType &&\n      normalize(supplier.City) === city\n    );\n  }\n\n  if (eligibleSuppliers.length === 0) {\n    output.push({\n      json: {\n        opportunityId: deal.opportunityId,\n        contactId: deal.contactId,\n        projectType: deal.projectType,\n        city: deal.city,\n        projectMeasurements: deal.projectMeasurements,\n        projectDetails: deal.projectDetails,\n        matchStatus: 'No Match',\n        supplierCount: 0,\n        supplierId: '',\n        supplierName: '',\n        supplierEmail: '',\n        details: `No active supplier match for ${deal.projectType} in ${deal.city}.`\n      }\n    });\n\n    continue;\n  }\n\n  for (const supplier of eligibleSuppliers) {\n    output.push({\n      json: {\n        opportunityId: deal.opportunityId,\n        contactId: deal.contactId,\n        projectType: deal.projectType,\n        city: deal.city,\n        projectMeasurements: deal.projectMeasurements,\n        projectDetails: deal.projectDetails,\n        matchStatus: 'Matched',\n        supplierCount: eligibleSuppliers.length,\n        supplierId: supplier['Supplier ID'],\n        supplierName: supplier['Supplier Name'],\n        supplierCategory: supplier.Category,\n        materialsSupplied: supplier['Materials Supplied'],\n        supplierCity: supplier.City,\n        contactPerson: supplier['Contact Person'],\n        supplierEmail: supplier.Email,\n        leadTimeDays: supplier['Lead Time (days)'],\n        details: `Matched ${supplier['Supplier Name']}.`\n      }\n    });\n  }\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        672
+      ],
+      "id": "059fecd8-c43f-4cfb-95d7-46e70d8de39c",
+      "name": "Match Deals with Suppliers"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "95c899db-91a2-4859-8e18-908f66a13bb5",
+              "leftValue": "={{$json.matchStatus}}",
+              "rightValue": "Matched",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        672
+      ],
+      "id": "89424ea9-1f84-4e4d-bbbe-b9689fb1ee05",
+      "name": "Check Supplier Match"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        1104
+      ],
+      "id": "389da59c-a654-4e5c-96cf-1582a197f8a9",
+      "name": "Read No Match Log",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const noMatchDeals = $('Check Supplier Match')\n  .all(1)\n  .filter(item => item.json.matchStatus === 'No Match');\n\nconst logRows = $input.all().map(item => item.json);\n\n// Any No Match Task record blocks automatic recreation,\n// regardless of whether its status is Creating, Created or Failed.\nconst loggedNoMatchTaskIds = new Set(\n  logRows\n    .filter(row =>\n      row['Opportunity ID'] &&\n      row['Action Type'] === 'No Match Task'\n    )\n    .map(row => String(row['Opportunity ID']))\n);\n\nconst newNoMatchDeals = noMatchDeals.filter(item =>\n  !loggedNoMatchTaskIds.has(String(item.json.opportunityId))\n);\n\nreturn newNoMatchDeals.map(item => ({\n  json: item.json\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        1104
+      ],
+      "id": "a012ba58-5144-472c-8f3b-7afc834973d8",
+      "name": "Filter New No Match Deals"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        448
+      ],
+      "id": "d219a373-938a-4cfc-aaed-50d86794555c",
+      "name": "Read Supplier Request Log",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const matchedSuppliers = $('Check Supplier Match')\n  .all(0)\n  .filter(item => item.json.matchStatus === 'Matched');\n\nconst logRows = $input.all().map(item => item.json);\n\n// Build a unique key for each opportunity and supplier pair.\nconst loggedPairs = new Set(\n  logRows\n    .filter(row =>\n      row['Opportunity ID'] &&\n      row['Supplier ID'] &&\n      row['Action Type'] === 'Supplier Quote Request'\n    )\n    .map(row =>\n      `${String(row['Opportunity ID'])}::${String(row['Supplier ID'])}`\n    )\n);\n\nconst unattempted = matchedSuppliers.filter(item => {\n  const deal = item.json;\n  const key = `${String(deal.opportunityId)}::${String(deal.supplierId)}`;\n  return !loggedPairs.has(key);\n});\n\nreturn unattempted.map(item => ({\n  json: item.json\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        448
+      ],
+      "id": "55e7cba6-7976-4ffa-b9f1-c4ee7e96d4f0",
+      "name": "Filter Unattempted Suppliers"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2688,
+        448
+      ],
+      "name": "Process Suppliers One by One",
+      "id": "8f665a9e-2f39-4969-a72a-69bea4a418e2"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Opportunity ID": "={{ $json.opportunityId }}",
+            "Contact ID": "={{ $json.contactId }}",
+            "Action Type": "Supplier Quote Request",
+            "Status": "Sending",
+            "Created At": "={{ $now.toISO() }}",
+            "Details": "Quote request attempt started",
+            "Supplier ID": "={{ $json.supplierId }}",
+            "Request Key": "={{ $json.opportunityId + '::' + $json.supplierId + '::Supplier Quote Request' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2912,
+        96
+      ],
+      "name": "Log Supplier Email - Sending",
+      "id": "1c29eae9-923c-44a5-9863-ec15f03adad7"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Filter Unattempted Suppliers').item.json.supplierEmail }}",
+        "subject": "=Quote Request - {{ $('Filter Unattempted Suppliers').item.json.projectType }} - {{ $('Filter Unattempted Suppliers').item.json.city }}",
+        "emailType": "text",
+        "message": "=Hello,\n\nElite Home Renovations is requesting a material quotation for an upcoming renovation project.\n\nProject Information\n- Project Type: {{ $('Filter Unattempted Suppliers').item.json.projectType }}\n- City: {{ $('Filter Unattempted Suppliers').item.json.city }}\n- Project Measurements: {{ $('Filter Unattempted Suppliers').item.json.projectMeasurements }}\n- Project Details: {{ $('Filter Unattempted Suppliers').item.json.projectDetails }}\n\nPlease provide the following:\n1. Your quotation for the required materials.\n2. Available material options and specifications.\n3. Estimated lead time and availability.\n4. Any delivery charges or additional costs.\n5. The validity period of your quotation.\n\nPlease reply to this email with your quotation and any relevant details.\n\nThank you,\n\nElite Home Renovations",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3136,
+        96
+      ],
+      "name": "Send Supplier Quote Request",
+      "id": "20933daf-1d9b-4b1c-913e-dfb62f82cda8",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Filter Unattempted Suppliers').item.json.opportunityId + '::' + $('Filter Unattempted Suppliers').item.json.supplierId + '::Supplier Quote Request' }}",
+            "Status": "Sent",
+            "Details": "Gmail accepted the send request"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        192
+      ],
+      "name": "Update Supplier Log - Sent",
+      "id": "3558ef60-707a-45f4-b64d-93e5b213831c"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Filter Unattempted Suppliers').item.json.opportunityId + '::' + $('Filter Unattempted Suppliers').item.json.supplierId + '::Supplier Quote Request' }}",
+            "Status": "Failed",
+            "Details": "Gmail send operation failed"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        384
+      ],
+      "name": "Update Supplier Log - Failed",
+      "id": "fd832c30-7c69-47c6-9396-5599c7279521"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2016,
+        64
+      ],
+      "name": "Process Missing Information Tasks",
+      "id": "fc383786-80f5-4f6f-95f3-129112d87f51"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Opportunity ID": "={{ $json.opportunityId }}",
+            "Contact ID": "={{ $json.contactId }}",
+            "Action Type": "Missing Information",
+            "Status": "Creating",
+            "Created At": "={{ $now.toISO() }}",
+            "Details": "=Missing fields: {{ $json.missingFields.join(', ') }}",
+            "Supplier ID": "",
+            "Request Key": "={{ $json.opportunityId + '::Missing Information Task' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        -80
+      ],
+      "name": "Log Missing Information Task - Creating",
+      "id": "4fc3ce66-81b6-48fc-8f1f-75da1c94451b"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Process Missing Information Tasks').item.json.contactId }}/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: \"Complete Missing Project Information\", body: \"The site visit opportunity is missing required project information. Please update these fields in GHL before supplier requests can be sent: \" + $('Process Missing Information Tasks').item.json.missingFields.join(\", \"), dueDate: $now.plus({ days: 1 }).toUTC().toISO(), completed: false }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2464,
+        -80
+      ],
+      "name": "Create Missing Information Task",
+      "id": "dc5464ce-71f3-41cc-bacb-f7b1fc4b6316",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Process Missing Information Tasks').item.json.opportunityId + '::Missing Information Task' }}",
+            "Status": "Created",
+            "Details": "GHL task created successfully"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        -80
+      ],
+      "name": "Update Missing Information Task - Created",
+      "id": "1f0dbbc5-6379-48d1-b18d-524dafa1658b"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Process Missing Information Tasks').item.json.opportunityId + '::Missing Information Task' }}",
+            "Status": "Failed (task)",
+            "Details": "GHL task creation failed"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        112
+      ],
+      "name": "Update Missing Information Task - Failed",
+      "id": "f37261d2-b9e3-42f1-a69c-f27b622454a4"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2688,
+        1104
+      ],
+      "name": "Process No Match Tasks",
+      "id": "a82d5130-4786-4dbf-970e-ede4bcd8322c"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Opportunity ID": "={{ $json.opportunityId }}",
+            "Contact ID": "={{ $json.contactId }}",
+            "Action Type": "No Match Task",
+            "Status": "Creating",
+            "Created At": "={{ $now.toISO() }}",
+            "Details": "No active supplier found for this project type and city.",
+            "Supplier ID": "",
+            "Request Key": "={{ $json.opportunityId + '::No Match Task' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2912,
+        784
+      ],
+      "name": "Log No Match Task - Creating",
+      "id": "4db4a66e-b76c-4d77-8ecb-23481ef0e1bb"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Process No Match Tasks').item.json.contactId }}/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: \"Find Supplier - No Match\", body: \"No active supplier was found for this project type and city. Review the supplier list, identify a suitable supplier, and arrange the quote request manually. Project Type: \" + $('Process No Match Tasks').item.json.projectType + \". City: \" + $('Process No Match Tasks').item.json.city + \".\", dueDate: $now.plus({ days: 1 }).toUTC().toISO(), completed: false }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3136,
+        784
+      ],
+      "name": "Create No Match Task",
+      "id": "e6951402-a36a-4c6d-b0c0-2f16bb93b0d3",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Process No Match Tasks').item.json.opportunityId + '::No Match Task' }}",
+            "Status": "Created",
+            "Details": "GHL task created successfully"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        880
+      ],
+      "name": "Update No Match Task - Created",
+      "id": "32e18d90-0408-4780-a22f-7a656780a23c"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Elite Home - Suppliers US"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1294744797,
+          "mode": "list",
+          "cachedResultName": "Request Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Request Key": "={{ $('Process No Match Tasks').item.json.opportunityId + '::No Match Task' }}",
+            "Status": "Failed (task)",
+            "Details": "GHL task creation failed"
+          },
+          "matchingColumns": [
+            "Request Key"
+          ],
+          "schema": [
+            {
+              "id": "Opportunity ID",
+              "displayName": "Opportunity ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Contact ID",
+              "displayName": "Contact ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action Type",
+              "displayName": "Action Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier ID",
+              "displayName": "Supplier ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Request Key",
+              "displayName": "Request Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        1072
+      ],
+      "name": "Update No Match Task - Failed",
+      "id": "17502280-00da-42b9-8b4a-c9a57f4a55f1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One summary per deal, built only from suppliers emailed in this run.\nconst statusByKey = {};\nfor (const item of $input.all()) {\n  statusByKey[item.json['Request Key']] = item.json.Status;\n}\n\nconst deals = {};\nfor (const { json: s } of $('Filter Unattempted Suppliers').all()) {\n  const key = `${s.opportunityId}::${s.supplierId}::Supplier Quote Request`;\n  const deal = deals[s.opportunityId] ??= {\n    opportunityId: s.opportunityId,\n    contactId: s.contactId,\n    projectType: s.projectType,\n    city: s.city,\n    sent: [],\n    failed: []\n  };\n  (statusByKey[key] === 'Sent' ? deal.sent : deal.failed).push(s.supplierName);\n}\n\nreturn Object.values(deals).map(d => {\n  const lines = [\n    `Project: ${d.projectType}, ${d.city}`,\n    `Quote request sent to (${d.sent.length}): ${d.sent.join(', ') || 'none'}`\n  ];\n  if (d.failed.length) {\n    lines.push(`NOT sent, contact manually (${d.failed.length}): ${d.failed.join(', ')}`);\n  }\n  const summary = lines.join('\\n');\n\n  return {\n    json: {\n      opportunityId: d.opportunityId,\n      contactId: d.contactId,\n      noteBody: `Supplier quote requests\\n${summary}`,\n      taskTitle: d.sent.length\n        ? 'Follow Up on Supplier Prices'\n        : 'Supplier Emails Failed - Contact Suppliers',\n      taskBody: `Collect the supplier prices for this quote.\\n${summary}`\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        384
+      ],
+      "id": "9057ebad-b3c7-4237-b470-b0373ee9edb5",
+      "name": "Build Supplier Follow-Up"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Build Supplier Follow-Up').item.json.contactId }}/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: $('Build Supplier Follow-Up').item.json.noteBody }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3136,
+        384
+      ],
+      "id": "24b2c528-8bb6-472e-a9ee-9b2d66a3b233",
+      "name": "Create Supplier Note",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Build Supplier Follow-Up').item.json.contactId }}/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $('Build Supplier Follow-Up').item.json.taskTitle, body: $('Build Supplier Follow-Up').item.json.taskBody, dueDate: $now.plus({ days: 2 }).toUTC().toISO(), completed: false }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3360,
+        576
+      ],
+      "id": "86116f18-3787-41a3-b188-006cd5130f66",
+      "name": "Create Follow-Up Task"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Pipeline Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pipeline Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Split Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Filter - Open Site Visit Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter - Open Site Visit Done": {
+      "main": [
+        [
+          {
+            "node": "Get Contact Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contact Details": {
+      "main": [
+        [
+          {
+            "node": "Normalize Project Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Project Details": {
+      "main": [
+        [
+          {
+            "node": "Check Required Project Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Required Project Fields": {
+      "main": [
+        [
+          {
+            "node": "Read Request Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Supplier Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Supplier Records": {
+      "main": [
+        [
+          {
+            "node": "Match Deals with Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Request Log": {
+      "main": [
+        [
+          {
+            "node": "Filter New Missing Information Deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Deals with Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Check Supplier Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Supplier Match": {
+      "main": [
+        [
+          {
+            "node": "Read Supplier Request Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read No Match Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read No Match Log": {
+      "main": [
+        [
+          {
+            "node": "Filter New No Match Deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Supplier Request Log": {
+      "main": [
+        [
+          {
+            "node": "Filter Unattempted Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Suppliers One by One": {
+      "main": [
+        [
+          {
+            "node": "Build Supplier Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Supplier Email - Sending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Supplier Email - Sending": {
+      "main": [
+        [
+          {
+            "node": "Send Supplier Quote Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Supplier Quote Request": {
+      "main": [
+        [
+          {
+            "node": "Update Supplier Log - Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Supplier Log - Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Supplier Log - Sent": {
+      "main": [
+        [
+          {
+            "node": "Process Suppliers One by One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Supplier Log - Failed": {
+      "main": [
+        [
+          {
+            "node": "Process Suppliers One by One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Unattempted Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Process Suppliers One by One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Missing Information Tasks": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Missing Information Task - Creating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Missing Information Task - Creating": {
+      "main": [
+        [
+          {
+            "node": "Create Missing Information Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Missing Information Task": {
+      "main": [
+        [
+          {
+            "node": "Update Missing Information Task - Created",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Missing Information Task - Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Missing Information Task - Created": {
+      "main": [
+        [
+          {
+            "node": "Process Missing Information Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Missing Information Task - Failed": {
+      "main": [
+        [
+          {
+            "node": "Process Missing Information Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process No Match Tasks": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log No Match Task - Creating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log No Match Task - Creating": {
+      "main": [
+        [
+          {
+            "node": "Create No Match Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create No Match Task": {
+      "main": [
+        [
+          {
+            "node": "Update No Match Task - Created",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update No Match Task - Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update No Match Task - Created": {
+      "main": [
+        [
+          {
+            "node": "Process No Match Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update No Match Task - Failed": {
+      "main": [
+        [
+          {
+            "node": "Process No Match Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New Missing Information Deals": {
+      "main": [
+        [
+          {
+            "node": "Process Missing Information Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New No Match Deals": {
+      "main": [
+        [
+          {
+            "node": "Process No Match Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Supplier Follow-Up": {
+      "main": [
+        [
+          {
+            "node": "Create Supplier Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Supplier Note": {
+      "main": [
+        [
+          {
+            "node": "Create Follow-Up Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
+  },
+  "active": false
+}

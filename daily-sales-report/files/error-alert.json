@@ -1,0 +1,52 @@
+{
+  "name": "Elite - Error Alert",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8e88618a-16c7-4bc5-81ec-01a632356601",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "owner@example.com",
+        "subject": "=Daily report failed — {{ $json.workflow.name }}",
+        "emailType": "text",
+        "message": "=Daily report failed: {{ $json.execution.error.message }}\n\nNode: {{ $json.execution.lastNodeExecuted }}\nExecution: {{ $json.execution.url }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "638807c4-ffe6-41f5-9872-700529e1c0f5",
+      "name": "Gmail - Error Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
