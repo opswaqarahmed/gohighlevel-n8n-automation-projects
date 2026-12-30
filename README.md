@@ -51,7 +51,7 @@ Assistants that answer from approved facts and bring in a person when they shoul
 | [AI Website Chat Qualifier](ai-website-chat-qualifier/) | GoHighLevel Conversation AI, calendar, pipeline and workflows | 15 of 15 checks passed, after two fixes |
 | [AI Website Receptionist](ai-website-receptionist/) | n8n, Google Gemini, Supabase (pgvector) | 27 of 27 safe answers in the final test round |
 | [AI Knowledge Base](ai-knowledge-base/) | n8n, Google Gemini, Supabase (pgvector) | 20 of 20 test questions found the right facts, after two fixes |
-| [Alex: Voice AI Agent](alex-voice-ai-agent/) | GoHighLevel Voice AI, knowledge base, calendar and workflows | Built, test calls still to be made |
+| [Alex: Voice AI Agent](alex-voice-ai-agent/) | GoHighLevel Voice AI, knowledge base, calendar and workflows | Built and tested with two calls |
 
 ## What is in each folder
 
